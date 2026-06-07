@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>飞行棋大冒险 - 丛林探险</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans SC', system-ui, sans-serif;
+    background: linear-gradient(180deg, #87CEEB 0%, #e8f4e8 40%, #c8e6c0 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    user-select: none;
+    overflow-x: hidden;
+  }
+
+  h1 {
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    background: linear-gradient(135deg, #e8551a, #f4a030, #d42060);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 4px;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.15));
+  }
+
+  .subtitle {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #5a7a3a;
+    margin-bottom: 12px;
+    letter-spacing: 0.04em;
+  }
+
+  .game-wrapper {
+    display: flex;
+    gap: 20px;
+    align-items: stretch;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 1200px;
+    width: 100%;
+  }
+
+  /* === CANVAS BOARD === */
+  .board-container {
+    position: relative;
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.2), 0 0 0 4px #8B6914;
+    flex-shrink: 0;
+  }
+  canvas { display: block; }
+
+  /* === SIDEBAR === */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 220px;
+    max-width: 240px;
+  }
+
+  .panel {
+    background: rgba(255,255,255,0.92);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    backdrop-filter: blur(8px);
+  }
+
+  /* === PLAYER CARDS === */
+  .player-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    margin-bottom: 8px;
+    transition: all 0.35s ease;
+    border: 3px solid transparent;
+    background: #f5f5f0;
+    position: relative;
+  }
+
+  .player-card.active {
+    transform: scale(1.04);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+  }
+
+  .player-card.p1-card.active {
+    border-color: #f4a030;
+    background: #fff8e6;
+    box-shadow: 0 4px 24px rgba(244,160,48,0.35);
+  }
+
+  .player-card.p2-card.active {
+    border-color: #4da6ff;
+    background: #eef6ff;
+    box-shadow: 0 4px 24px rgba(77,166,255,0.35);
+  }
+
+  .player-card .turn-badge {
+    position: absolute;
+    top: -10px;
+    right: -8px;
+    font-size: 0.65rem;
+    font-weight: 900;
+    padding: 2px 8px;
+    border-radius: 10px;
+    color: white;
+    display: none;
+  }
+
+  .p1-card .turn-badge { background: #e8551a; }
+  .p2-card .turn-badge { background: #3080d0; }
+  .player-card.active .turn-badge { display: block; }
+
+  .player-avatar { font-size: 2rem; line-height: 1; }
+  .player-info .name { font-weight: 900; font-size: 1rem; }
+  .p1-name { color: #e04030; }
+  .p2-name { color: #3080d0; }
+  .player-info .pos { font-size: 0.78rem; color: #6b7b50; font-weight: 700; }
+
+  /* === DICE PANELS === */
+  .dice-panels {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .dice-panel {
+    border-radius: 16px;
+    padding: 14px;
+    text-align: center;
+    transition: all 0.35s ease;
+    border: 3px solid transparent;
+  }
+
+  .dice-panel.p1-dice {
+    background: rgba(255,240,230,0.9);
+  }
+  .dice-panel.p1-dice.active {
+    border-color: #f4a030;
+    box-shadow: 0 0 24px rgba(244,160,48,0.4);
+    background: #fff8e6;
+  }
+
+  .dice-panel.p2-dice {
+    background: rgba(230,240,255,0.9);
+  }
+  .dice-panel.p2-dice.active {
+    border-color: #4da6ff;
+    box-shadow: 0 0 24px rgba(77,166,255,0.4);
+    background: #eef6ff;
+  }
+
+  .dice-panel.inactive {
+    opacity: 0.5;
+  }
+
+  .dice-label {
+    font-weight: 900;
+    font-size: 0.85rem;
+    margin-bottom: 8px;
+    letter-spacing: 0.03em;
+  }
+
+  .dice-panel.p1-dice .dice-label { color: #e04030; }
+  .dice-panel.p2-dice .dice-label { color: #3080d0; }
+
+  .dice-display {
+    width: 72px;
+    height: 72px;
+    margin: 0 auto 8px;
+    background: #fdf6e3;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.6rem;
+    transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.08), 0 3px 8px rgba(0,0,0,0.1);
+    line-height: 1;
+  }
+
+  .dice-display.rolling {
+    animation: diceShake 0.4s ease-in-out infinite;
+  }
+
+  @keyframes diceShake {
+    0%,100% { transform: rotate(0deg) scale(1); }
+    25% { transform: rotate(18deg) scale(1.12); }
+    50% { transform: rotate(-12deg) scale(1.06); }
+    75% { transform: rotate(8deg) scale(1.1); }
+  }
+
+  .btn {
+    width: 100%;
+    padding: 11px;
+    border: none;
+    border-radius: 12px;
+    font-size: 0.95rem;
+    font-weight: 900;
+    cursor: pointer;
+    color: white;
+    letter-spacing: 0.04em;
+    transition: all 0.2s ease;
+    font-family: inherit;
+  }
+
+  .btn-p1 {
+    background: linear-gradient(135deg, #e8551a, #f08830);
+    box-shadow: 0 3px 12px rgba(232,85,26,0.3);
+  }
+  .btn-p1:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 18px rgba(232,85,26,0.45);
+  }
+
+  .btn-p2 {
+    background: linear-gradient(135deg, #3080d0, #4da6ff);
+    box-shadow: 0 3px 12px rgba(48,128,208,0.3);
+  }
+  .btn-p2:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 18px rgba(48,128,208,0.45);
+  }
+
+  .btn-tunnel {
+    background: linear-gradient(135deg, #8b3a9e, #a855c0);
+    box-shadow: 0 3px 12px rgba(139,58,158,0.35);
+  }
+  .btn-tunnel:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 18px rgba(139,58,158,0.5);
+  }
+
+  .btn:disabled { background: #c0c0c0; cursor: not-allowed; box-shadow: none; }
+  .btn:active:not(:disabled) { transform: translateY(0); }
+
+  .message-box {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: #fdf6e3;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 0.82rem;
+    min-height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #5a4a3a;
+    line-height: 1.4;
+  }
+
+  /* === LEGEND === */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 12px;
+    padding: 12px 20px;
+    background: rgba(255,255,255,0.85);
+    border-radius: 14px;
+    max-width: 900px;
+    backdrop-filter: blur(8px);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #5a4a3a;
+  }
+
+  .legend-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* === WINNER OVERLAY === */
+  .winner-overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .winner-card {
+    background: white;
+    border-radius: 24px;
+    padding: 36px 44px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: bounceIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes bounceIn {
+    from { transform: scale(0.4); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .winner-emoji { font-size: 3.5rem; }
+  .winner-title { font-size: 1.6rem; font-weight: 900; margin: 10px 0; }
+  .btn-restart {
+    margin-top: 16px;
+    padding: 12px 32px;
+    border: none;
+    border-radius: 14px;
+    font-size: 1rem;
+    font-weight: 900;
+    cursor: pointer;
+    color: white;
+    background: linear-gradient(135deg, #e8551a, #f08830);
+    letter-spacing: 0.04em;
+    font-family: inherit;
+    transition: all 0.2s ease;
+  }
+  .btn-restart:hover { transform: translateY(-2px); }
+
+  @media (max-width: 860px) {
+    .game-wrapper { flex-direction: column; align-items: center; }
+    .sidebar { flex-direction: row; max-width: none; flex-wrap: wrap; justify-content: center; }
+    .sidebar > * { flex: 1; min-width: 160px; }
+    .dice-panels { flex-direction: row; }
+    .board-container { max-width: 100%; }
+    canvas { max-width: 100%; height: auto; }
+  }
+</style>
+</head>
+<body>
+
+<h1>飞行棋大冒险</h1>
+<div class="subtitle">丛林探险 · 双人对战 · 各自摇骰</div>
+
+<div class="game-wrapper">
+  <!-- Board -->
+  <div class="board-container">
+    <canvas id="board"></canvas>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <!-- Status panel -->
+    <div class="panel">
+      <div class="player-card p1-card active" id="card-p1">
+        <div class="turn-badge">当前</div>
+        <div class="player-avatar">🚀</div>
+        <div class="player-info">
+          <div class="name p1-name">红火箭</div>
+          <div class="pos" id="pos-p1">起点 (0)</div>
+        </div>
+      </div>
+      <div class="player-card p2-card" id="card-p2">
+        <div class="turn-badge">当前</div>
+        <div class="player-avatar">💙</div>
+        <div class="player-info">
+          <div class="name p2-name">蓝飞碟</div>
+          <div class="pos" id="pos-p2">起点 (0)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dice panels -->
+    <div class="dice-panels">
+      <div class="dice-panel p1-dice active" id="dice-p1">
+        <div class="dice-label">红火箭 · 骰子</div>
+        <div class="dice-display" id="dice-p1-display">🎲</div>
+        <button class="btn btn-p1" id="rollBtn-p1" onclick="rollDice(0)">红火箭 摇骰子！</button>
+      </div>
+      <div class="dice-panel p2-dice inactive" id="dice-p2">
+        <div class="dice-label">蓝飞碟 · 骰子</div>
+        <div class="dice-display" id="dice-p2-display">🎲</div>
+        <button class="btn btn-p2" id="rollBtn-p2" onclick="rollDice(1)" disabled>蓝飞碟 摇骰子！</button>
+      </div>
+    </div>
+
+    <!-- Message -->
+    <div class="panel">
+      <div class="message-box" id="message">红火箭的回合，请摇骰子</div>
+    </div>
+  </div>
+</div>
+
+<!-- Legend -->
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#ff6b4a;"></div> 藤蔓·加速</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#4da6d9;"></div> 瀑布·回退</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#9b59b6;"></div> 山洞·判定</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#5ba83e;"></div> 起点/出口</div>
+</div>
+
+<script>
+// ============================================================
+// GAME DATA — uniformly distributed special cells
+// ============================================================
+
+// Ladders (vine): scattered across early, mid, late game
+const LADDERS = {
+   7: 15,   // early game
+  21: 28,   // mid game
+  34: 41,   // mid-late game
+  45: 51    // late game
+};
+
+// Pipes (waterfall): scattered across
+const PIPES = {
+  12: 4,    // early game
+  26: 17,   // mid game
+  37: 29,   // mid-late game
+  49: 42    // late game
+};
+
+// Tunnels (cave judgment)
+const TUNNELS = {
+  19: { backTo: 12, jumpTo: 31 },   // mid game
+  44: { backTo: 35, jumpTo: 52 }    // late game
+};
+
+const PATH = [];
+for (let i = 0; i <= 53; i++) PATH.push(i);
+PATH.push('exit');
+
+// ============================================================
+// CANVAS SETUP
+// ============================================================
+
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+
+const W = 900, H = 700;
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = W * dpr;
+canvas.height = H * dpr;
+canvas.style.width = Math.min(W, window.innerWidth - 32) + 'px';
+canvas.style.height = (Math.min(W, window.innerWidth - 32) * H / W) + 'px';
+ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+// ============================================================
+// CELL POSITIONS — organic winding path
+// ============================================================
+
+const cellPos = {};
+
+function buildPath() {
+  const margin = 55;
+  const cols = 10;
+  const rows = 6; // 6 rows for 0-53 + exit (55 cells, 10 per row × 5.5 rows)
+  const cw = (W - margin * 2) / (cols - 1);
+  const rh = (H - margin * 2) / (rows);
+
+  let idx = 0;
+
+  // Row 5 (bottom): 0→9, rightward
+  for (let c = 0; c < cols; c++) {
+    if (idx >= PATH.length) break;
+    cellPos[PATH[idx]] = { x: margin + c * cw, y: margin + 5 * rh };
+    idx++;
+  }
+
+  // Row 4: leftward
+  for (let c = cols - 1; c >= 0; c--) {
+    if (idx >= PATH.length) break;
+    cellPos[PATH[idx]] = { x: margin + c * cw, y: margin + 4 * rh };
+    idx++;
+  }
+
+  // Row 3: rightward
+  for (let c = 0; c < cols; c++) {
+    if (idx >= PATH.length) break;
+    cellPos[PATH[idx]] = { x: margin + c * cw, y: margin + 3 * rh };
+    idx++;
+  }
+
+  // Row 2: leftward
+  for (let c = cols - 1; c >= 0; c--) {
+    if (idx >= PATH.length) break;
+    cellPos[PATH[idx]] = { x: margin + c * cw, y: margin + 2 * rh };
+    idx++;
+  }
+
+  // Row 1: rightward
+  for (let c = 0; c < cols; c++) {
+    if (idx >= PATH.length) break;
+    cellPos[PATH[idx]] = { x: margin + c * cw, y: margin + 1 * rh };
+    idx++;
+  }
+
+  // Row 0 (top): leftward — remaining cells to exit
+  for (let c = cols - 1; c >= 0; c--) {
+    if (idx >= PATH.length) break;
+    cellPos[PATH[idx]] = { x: margin + c * cw, y: margin + 0 * rh };
+    idx++;
+  }
+}
+
+buildPath();
+
+// ============================================================
+// DRAWING HELPERS
+// ============================================================
+
+function drawCloud(x, y, s) {
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.beginPath();
+  ctx.arc(x, y, s*0.5, 0, Math.PI*2);
+  ctx.arc(x+s*0.4, y-s*0.15, s*0.4, 0, Math.PI*2);
+  ctx.arc(x-s*0.4, y-s*0.1, s*0.35, 0, Math.PI*2);
+  ctx.arc(x+s*0.6, y+s*0.1, s*0.3, 0, Math.PI*2);
+  ctx.arc(x-s*0.5, y+s*0.15, s*0.28, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function drawTree(x, y, s) {
+  ctx.fillStyle = '#8B6914';
+  ctx.fillRect(x-s*0.06, y-s*0.1, s*0.12, s*0.4);
+  const layers = [
+    { cy: y-s*0.25, r: s*0.28, c: '#3d8b28' },
+    { cy: y-s*0.4, r: s*0.22, c: '#4da832' },
+    { cy: y-s*0.5, r: s*0.16, c: '#5dc040' },
+  ];
+  for (const l of layers) {
+    ctx.fillStyle = l.c;
+    ctx.beginPath();
+    ctx.arc(x, l.cy, l.r, 0, Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function drawBush(x, y, s) {
+  ctx.fillStyle = '#5ba83e';
+  ctx.beginPath();
+  ctx.arc(x, y, s*0.35, Math.PI, 0);
+  ctx.arc(x+s*0.2, y-s*0.05, s*0.25, Math.PI, 0);
+  ctx.arc(x-s*0.2, y-s*0.05, s*0.25, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = '#4a9a30';
+  ctx.beginPath();
+  ctx.arc(x, y-s*0.1, s*0.2, Math.PI, 0);
+  ctx.fill();
+}
+
+function drawFlower(x, y, s) {
+  const colors = ['#ff6b6b', '#ffd93d', '#ff8fab', '#ff9f43', '#f368e0'];
+  const c = colors[Math.floor((x*7+y*13)%colors.length)];
+  for (let i = 0; i < 5; i++) {
+    const a = (i/5)*Math.PI*2;
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.arc(x+Math.cos(a)*s*0.2, y+Math.sin(a)*s*0.2, s*0.1, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#ffd93d';
+  ctx.beginPath();
+  ctx.arc(x, y, s*0.08, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function drawRock(x, y, s) {
+  ctx.fillStyle = '#a0a0a0';
+  ctx.beginPath();
+  ctx.moveTo(x-s*0.2, y+s*0.05);
+  ctx.lineTo(x-s*0.1, y-s*0.15);
+  ctx.quadraticCurveTo(x+s*0.05, y-s*0.22, x+s*0.18, y-s*0.08);
+  ctx.lineTo(x+s*0.22, y+s*0.1);
+  ctx.quadraticCurveTo(x, y+s*0.18, x-s*0.2, y+s*0.05);
+  ctx.fill();
+  ctx.fillStyle = '#b8b8b8';
+  ctx.beginPath();
+  ctx.arc(x-s*0.02, y-s*0.08, s*0.12, 0, Math.PI*2);
+  ctx.fill();
+}
+
+// ============================================================
+// DRAW BOARD
+// ============================================================
+
+function drawBoard() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Sky
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+  skyGrad.addColorStop(0, '#87CEEB');
+  skyGrad.addColorStop(0.5, '#b8e4f5');
+  skyGrad.addColorStop(1, '#c9e8c0');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Clouds
+  drawCloud(120, 55, 50);
+  drawCloud(350, 30, 45);
+  drawCloud(600, 60, 55);
+  drawCloud(780, 25, 40);
+
+  // Hills
+  ctx.fillStyle = '#a8d88a';
+  ctx.beginPath();
+  ctx.moveTo(0, H*0.42);
+  ctx.quadraticCurveTo(150, H*0.28, 300, H*0.4);
+  ctx.quadraticCurveTo(450, H*0.26, 600, H*0.38);
+  ctx.quadraticCurveTo(750, H*0.3, W, H*0.36);
+  ctx.lineTo(W, H);
+  ctx.lineTo(0, H);
+  ctx.fill();
+
+  // Ground
+  const groundGrad = ctx.createLinearGradient(0, H*0.48, 0, H);
+  groundGrad.addColorStop(0, '#7ec850');
+  groundGrad.addColorStop(0.3, '#6ab840');
+  groundGrad.addColorStop(1, '#5aa838');
+  ctx.fillStyle = groundGrad;
+  ctx.fillRect(0, H*0.48, W, H*0.52);
+
+  // Grass dots
+  ctx.fillStyle = 'rgba(90,168,56,0.3)';
+  for (let i = 0; i < 180; i++) {
+    const gx = (i*137+50)%W;
+    const gy = H*0.48+(i*89+30)%(H*0.52);
+    ctx.beginPath();
+    ctx.arc(gx, gy, 1.5+(i%3), 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // Road
+  drawRoad();
+
+  // Trees
+  drawTree(30, H*0.52, 55);
+  drawTree(W-40, H*0.5, 60);
+  drawTree(180, H*0.6, 38);
+  drawTree(650, H*0.58, 42);
+  drawTree(500, H*0.65, 35);
+
+  // Bushes
+  for (let i = 0; i < 12; i++) {
+    const bx = (i*173+40)%(W-80)+40;
+    const by = H*0.52+(i*127+20)%(H*0.42);
+    const near = Object.values(cellPos).some(p => Math.hypot(bx-p.x, by-p.y)<28);
+    if (!near) drawBush(bx, by, 18+(i%3)*5);
+  }
+
+  // Flowers
+  for (let i = 0; i < 22; i++) {
+    const fx = (i*191+70)%(W-60)+30;
+    const fy = H*0.5+(i*143+40)%(H*0.46);
+    const near = Object.values(cellPos).some(p => Math.hypot(fx-p.x, fy-p.y)<22);
+    if (!near) drawFlower(fx, fy, 14);
+  }
+
+  // Rocks
+  for (let i = 0; i < 7; i++) {
+    const rx = (i*211+100)%(W-100)+50;
+    const ry = H*0.53+(i*157+60)%(H*0.4);
+    const near = Object.values(cellPos).some(p => Math.hypot(rx-p.x, ry-p.y)<25);
+    if (!near) drawRock(rx, ry, 18+(i%3)*6);
+  }
+
+  // Connections (vines & waterfalls)
+  drawConnections();
+
+  // Cells
+  for (const [num, pos] of Object.entries(cellPos)) {
+    drawCell(num, pos.x, pos.y);
+  }
+
+  // Tokens
+  drawTokens();
+}
+
+// ============================================================
+// DRAW ROAD
+// ============================================================
+
+function drawRoad() {
+  const nums = PATH.filter(n => n !== 'exit');
+  const points = nums.map(n => cellPos[n]);
+  if (points.length < 2) return;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Shadow
+  ctx.strokeStyle = '#8B6914';
+  ctx.lineWidth = 34;
+  ctx.globalAlpha = 0.15;
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) {
+    const mx = (points[i-1].x+points[i].x)/2;
+    const my = (points[i-1].y+points[i].y)/2;
+    ctx.quadraticCurveTo(points[i-1].x, points[i-1].y, mx, my);
+  }
+  ctx.lineTo(points[points.length-1].x, points[points.length-1].y);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // Edge
+  ctx.strokeStyle = '#d4a056';
+  ctx.lineWidth = 32;
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) {
+    const mx = (points[i-1].x+points[i].x)/2;
+    const my = (points[i-1].y+points[i].y)/2;
+    ctx.quadraticCurveTo(points[i-1].x, points[i-1].y, mx, my);
+  }
+  ctx.lineTo(points[points.length-1].x, points[points.length-1].y);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#e8c878';
+  ctx.lineWidth = 27;
+  ctx.stroke();
+
+  ctx.strokeStyle = '#c49840';
+  ctx.lineWidth = 22;
+  ctx.stroke();
+
+  ctx.strokeStyle = '#d4a858';
+  ctx.lineWidth = 16;
+  ctx.stroke();
+
+  // Dashed center
+  ctx.strokeStyle = 'rgba(180,130,60,0.3)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 12]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+// ============================================================
+// DRAW CELL
+// ============================================================
+
+function getCellColor(num) {
+  if (num === 'exit') return '#ff6b35';
+  if (num === 0) return '#5ba83e';
+  if (TUNNELS[num]) return '#9b59b6';
+  if (LADDERS[num]) return '#ff6b4a';
+  if (PIPES[num]) return '#4da6d9';
+  return '#f5e6c8';
+}
+
+function getCellBorder(num) {
+  if (num === 'exit') return '#d4501a';
+  if (num === 0) return '#3d7828';
+  if (TUNNELS[num]) return '#7d3c98';
+  if (LADDERS[num]) return '#d94a2a';
+  if (PIPES[num]) return '#2d80b0';
+  return '#c49840';
+}
+
+function getCellIcon(num) {
+  if (num === 'exit') return '🏁';
+  if (num === 0) return '🚀';
+  if (TUNNELS[num]) return '🎲';
+  if (LADDERS[num]) return '🪜';
+  if (PIPES[num]) return '💧';
+  return '';
+}
+
+function drawCell(num, x, y) {
+  const r = 19;
+  const isSpecial = num === 'exit' || num === 0 || TUNNELS[num] || LADDERS[num] || PIPES[num];
+
+  ctx.fillStyle = 'rgba(0,0,0,0.15)';
+  ctx.beginPath();
+  ctx.arc(x+1, y+2, r, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle = getCellBorder(num);
+  ctx.beginPath();
+  ctx.arc(x, y, r+2.5, 0, Math.PI*2);
+  ctx.fill();
+
+  const grad = ctx.createRadialGradient(x-r*0.3, y-r*0.3, r*0.1, x, y, r);
+  grad.addColorStop(0, getCellColor(num));
+  grad.addColorStop(1, getCellBorder(num));
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.beginPath();
+  ctx.arc(x-r*0.25, y-r*0.3, r*0.35, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle = isSpecial ? '#fff' : '#5a3a1a';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  if (isSpecial && getCellIcon(num)) {
+    ctx.font = '14px sans-serif';
+    ctx.fillText(getCellIcon(num), x, y-4);
+    ctx.font = 'bold 10px "Noto Sans SC", system-ui, sans-serif';
+    ctx.fillText(num === 'exit' ? '出口' : String(num), x, y+8);
+  } else {
+    const label = num === 'exit' ? '出口' : String(num);
+    ctx.font = `bold ${label.length<=2?13:11}px "Noto Sans SC", system-ui, sans-serif`;
+    ctx.fillText(label, x, y);
+  }
+}
+
+// ============================================================
+// DRAW CONNECTIONS
+// ============================================================
+
+function drawConnections() {
+  for (const [from, to] of Object.entries(LADDERS)) {
+    const p1 = cellPos[parseInt(from)];
+    const p2 = cellPos[to];
+    if (!p1 || !p2) continue;
+    drawVine(p1.x, p1.y, p2.x, p2.y);
+  }
+  for (const [from, to] of Object.entries(PIPES)) {
+    const p1 = cellPos[parseInt(from)];
+    const p2 = cellPos[to];
+    if (!p1 || !p2) continue;
+    drawWaterfall(p1.x, p1.y, p2.x, p2.y);
+  }
+}
+
+function drawVine(x1, y1, x2, y2) {
+  ctx.save();
+  const dx = x2-x1, dy = y2-y1;
+  const dist = Math.hypot(dx, dy);
+  const midX = (x1+x2)/2 + (Math.sin(x1*0.1)*15);
+  const midY = (y1+y2)/2 + (Math.cos(y1*0.1)*12);
+
+  ctx.strokeStyle = '#5a8a2a';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x1, y1-15);
+  ctx.quadraticCurveTo(midX, midY, x2, y2-15);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#7ab840';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  const leafCount = Math.floor(dist/25);
+  for (let i = 0; i < leafCount; i++) {
+    const t = (i+0.5)/leafCount;
+    const lx = x1+dx*t+(midX-(x1+x2)/2)*4*t*(1-t);
+    const ly = y1+dy*t+(midY-(y1+y2)/2)*4*t*(1-t)-15;
+    ctx.fillStyle = '#5ba83e';
+    ctx.beginPath();
+    ctx.ellipse(lx-4, ly-2, 5, 3, -0.3, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#6dc050';
+    ctx.beginPath();
+    ctx.ellipse(lx+4, ly+1, 4, 2.5, 0.3, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = '#5a8a2a';
+  ctx.beginPath();
+  ctx.moveTo(x2, y2-20);
+  ctx.lineTo(x2-7, y2-12);
+  ctx.lineTo(x2+7, y2-12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawWaterfall(x1, y1, x2, y2) {
+  ctx.save();
+  const dx = x2-x1, dy = y2-y1;
+  const dist = Math.hypot(dx, dy);
+  const midX = (x1+x2)/2 + (Math.cos(x1*0.1)*12);
+  const midY = (y1+y2)/2 + (Math.sin(y1*0.1)*10);
+
+  ctx.globalAlpha = 0.6;
+  ctx.strokeStyle = '#6ab8e0';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x1, y1+15);
+  ctx.quadraticCurveTo(midX, midY, x2, y2+15);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#a0d8f8';
+  ctx.lineWidth = 3;
+  ctx.globalAlpha = 0.5;
+  ctx.stroke();
+
+  const dropCount = Math.floor(dist/20);
+  for (let i = 0; i < dropCount; i++) {
+    const t = (i+0.5)/dropCount;
+    const ddx = x1+dx*t+(midX-(x1+x2)/2)*4*t*(1-t);
+    const ddy = y1+dy*t+(midY-(y1+y2)/2)*4*t*(1-t)+15;
+    ctx.globalAlpha = 0.7;
+    ctx.fillStyle = '#a0d8f8';
+    ctx.beginPath();
+    ctx.arc(ddx+(i%2?3:-3), ddy, 2, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  ctx.globalAlpha = 0.7;
+  ctx.fillStyle = '#4da6d9';
+  ctx.beginPath();
+  ctx.moveTo(x2, y2+20);
+  ctx.lineTo(x2-7, y2+12);
+  ctx.lineTo(x2+7, y2+12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+// ============================================================
+// ANIMATION TIME (used by drawTokens for pulse glow)
+// ============================================================
+let animTime = 0;
+
+// ============================================================
+// DRAW TOKENS — enhanced visibility with glow, white border & pulse
+// ============================================================
+
+function drawTokens() {
+  for (let i = 0; i < 2; i++) {
+    const player = gameState.players[i];
+    const pos = cellPos[player.pos];
+    if (!pos) continue;
+
+    const isCurrent = i === gameState.currentPlayer && !gameState.gameOver;
+    const ox = i === 0 ? -14 : 14;
+    const oy = i === 0 ? -12 : 12;
+    const radius = 14;
+
+    if (isCurrent) {
+      // Strong pulsing outer glow for current player
+      const pulse = Math.sin(animTime * 0.005) * 0.5 + 0.5;
+      ctx.save();
+      if (i === 0) {
+        ctx.shadowColor = 'rgba(255,40,40,0.9)';
+      } else {
+        ctx.shadowColor = 'rgba(40,130,255,0.9)';
+      }
+      ctx.shadowBlur = 18 + pulse * 14;
+      ctx.fillStyle = i === 0 ? 'rgba(255,40,40,0.28)' : 'rgba(40,130,255,0.28)';
+      ctx.beginPath();
+      ctx.arc(pos.x + ox, pos.y + oy, radius + 3 + pulse * 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Second pulse ring (inner, brighter)
+      ctx.save();
+      if (i === 0) {
+        ctx.shadowColor = 'rgba(255,80,80,0.6)';
+      } else {
+        ctx.shadowColor = 'rgba(80,180,255,0.6)';
+      }
+      ctx.shadowBlur = 10 + pulse * 8;
+      ctx.strokeStyle = i === 0 ? 'rgba(255,80,80,0.6)' : 'rgba(80,180,255,0.6)';
+      ctx.lineWidth = 3 + pulse;
+      ctx.beginPath();
+      ctx.arc(pos.x + ox, pos.y + oy, radius + 2 + pulse * 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      // Subtle static glow for non-current player
+      ctx.save();
+      if (i === 0) {
+        ctx.shadowColor = 'rgba(255,60,60,0.4)';
+      } else {
+        ctx.shadowColor = 'rgba(60,150,255,0.4)';
+      }
+      ctx.shadowBlur = 9;
+      ctx.fillStyle = i === 0 ? 'rgba(255,60,60,0.1)' : 'rgba(60,150,255,0.1)';
+      ctx.beginPath();
+      ctx.arc(pos.x + ox, pos.y + oy, radius + 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // White border ring — strong contrast against green jungle background
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(pos.x + ox, pos.y + oy, radius + 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dark outline stroke for definition
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(pos.x + ox, pos.y + oy, radius + 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Main token body with 3-stop radial gradient
+    const baseColor = i === 0 ? '#d82828' : '#2878d8';
+    const lightColor = i === 0 ? '#ff5858' : '#58a0ff';
+    const darkColor = i === 0 ? '#a01818' : '#1858a0';
+    const grad = ctx.createRadialGradient(pos.x + ox - 4, pos.y + oy - 4, 2, pos.x + ox, pos.y + oy, radius);
+    grad.addColorStop(0, lightColor);
+    grad.addColorStop(0.7, baseColor);
+    grad.addColorStop(1, darkColor);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(pos.x + ox, pos.y + oy, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bright specular highlight (top-left)
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath();
+    ctx.arc(pos.x + ox - 4, pos.y + oy - 4, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Emoji centered on token
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(player.emoji, pos.x + ox, pos.y + oy);
+  }
+}
+
+// ============================================================
+// GAME STATE
+// ============================================================
+
+const gameState = {
+  players: [
+    { name: '红火箭', emoji: '🚀', pos: 0, color: 'p1' },
+    { name: '蓝飞碟', emoji: '💙', pos: 0, color: 'p2' }
+  ],
+  currentPlayer: 0,
+  gameOver: false,
+  isRolling: false,
+  tunnelPending: null
+};
+
+// ============================================================
+// GAME LOGIC
+// ============================================================
+
+function getDiceEl(playerIdx) {
+  return document.getElementById(`dice-p${playerIdx+1}-display`);
+}
+
+function getRollBtn(playerIdx) {
+  return document.getElementById(`rollBtn-p${playerIdx+1}`);
+}
+
+async function rollDice(playerIdx) {
+  const gs = gameState;
+  if (gs.isRolling || gs.gameOver) return;
+  if (playerIdx !== gs.currentPlayer) return;
+
+  const player = gs.players[playerIdx];
+  gs.isRolling = true;
+
+  if (gs.tunnelPending && gs.tunnelPending.playerIdx === gs.currentPlayer) {
+    await doTunnelRoll();
+    return;
+  }
+
+  const diceEl = getDiceEl(playerIdx);
+  const btn = getRollBtn(playerIdx);
+  const otherBtn = getRollBtn(1-playerIdx);
+  btn.disabled = true;
+  otherBtn.disabled = true;
+  diceEl.classList.add('rolling');
+
+  const diceFaces = ['⚀','⚁','⚂','⚃','⚄','⚅'];
+  for (let i = 0; i < 10; i++) {
+    await sleep(60+i*10);
+    diceEl.textContent = diceFaces[Math.floor(Math.random()*6)];
+  }
+
+  const result = Math.floor(Math.random()*6)+1;
+  diceEl.textContent = diceFaces[result-1];
+  diceEl.classList.remove('rolling');
+
+  setMessage(`${player.name} 掷出了 ${result} 点！`);
+  await sleep(500);
+  await movePlayer(playerIdx, result);
+}
+
+async function movePlayer(playerIdx, steps) {
+  const gs = gameState;
+  const player = gs.players[playerIdx];
+  const currentIdx = PATH.indexOf(player.pos);
+  let newIdx = Math.min(currentIdx+steps, PATH.length-1);
+  const newPos = PATH[newIdx];
+
+  for (let i = currentIdx+1; i <= newIdx; i++) {
+    player.pos = PATH[i];
+    drawBoard();
+    updateStatus();
+    await sleep(120);
+  }
+
+  player.pos = newPos;
+  drawBoard();
+  updateStatus();
+
+  const handled = await applySpecialEffects(playerIdx);
+  if (handled === 'exit-early') return;
+
+  if (player.pos === 'exit') {
+    gs.gameOver = true;
+    showWinner(playerIdx);
+    return;
+  }
+
+  gs.currentPlayer = 1 - gs.currentPlayer;
+  updateStatus();
+  updateUI();
+}
+
+async function applySpecialEffects(playerIdx) {
+  const gs = gameState;
+  const player = gs.players[playerIdx];
+  let changed = true;
+  let chainCount = 0;
+
+  while (changed && chainCount < 20) {
+    changed = false;
+    chainCount++;
+
+    if (TUNNELS[player.pos] && !gs.tunnelPending) {
+      gs.tunnelPending = { playerIdx, cellNum: player.pos };
+      setMessage(`${player.name} 进入山洞 ${player.pos}！掷骰子判定（<3回退，≥3跳跃）`);
+      updateUI();
+      updateTunnelButton();
+      return 'exit-early';
+    }
+
+    if (LADDERS[player.pos]) {
+      const dest = LADDERS[player.pos];
+      setMessage(`${player.name} 抓住藤蔓！从 ${player.pos} 荡到 ${dest} 🪜`);
+      await sleep(900);
+      player.pos = dest;
+      drawBoard();
+      updateStatus();
+      changed = true;
+      continue;
+    }
+
+    if (PIPES[player.pos]) {
+      const dest = PIPES[player.pos];
+      setMessage(`${player.name} 被瀑布冲走！从 ${player.pos} 冲回 ${dest} 💧`);
+      await sleep(900);
+      player.pos = dest;
+      drawBoard();
+      updateStatus();
+      changed = true;
+      continue;
+    }
+  }
+}
+
+async function doTunnelRoll() {
+  const gs = gameState;
+  if (!gs.tunnelPending) return;
+
+  const pIdx = gs.tunnelPending.playerIdx;
+  const player = gs.players[pIdx];
+  const cellNum = gs.tunnelPending.cellNum;
+  const tunnel = TUNNELS[cellNum];
+
+  const diceEl = getDiceEl(pIdx);
+  const btn = getRollBtn(pIdx);
+  const otherBtn = getRollBtn(1-pIdx);
+  btn.disabled = true;
+  otherBtn.disabled = true;
+  diceEl.classList.add('rolling');
+
+  const diceFaces = ['⚀','⚁','⚂','⚃','⚄','⚅'];
+  for (let i = 0; i < 8; i++) {
+    await sleep(60+i*8);
+    diceEl.textContent = diceFaces[Math.floor(Math.random()*6)];
+  }
+
+  const result = Math.floor(Math.random()*6)+1;
+  diceEl.textContent = diceFaces[result-1];
+  diceEl.classList.remove('rolling');
+  await sleep(400);
+
+  if (result < 3) {
+    setMessage(`山洞判定：${result} 点 < 3！${player.name} 被吓回 ${tunnel.backTo} 🦇`);
+    await sleep(900);
+    player.pos = tunnel.backTo;
+  } else {
+    if (tunnel.jumpTo === 'exit') {
+      setMessage(`山洞判定：${result} 点 ≥ 3！${player.name} 找到密道直通出口！🎉`);
+      await sleep(900);
+      player.pos = 'exit';
+    } else {
+      setMessage(`山洞判定：${result} 点 ≥ 3！${player.name} 发现密道跳到 ${tunnel.jumpTo} ✨`);
+      await sleep(900);
+      player.pos = tunnel.jumpTo;
+    }
+  }
+
+  gs.tunnelPending = null;
+  drawBoard();
+  updateStatus();
+
+  if (player.pos === 'exit') {
+    gs.gameOver = true;
+    showWinner(pIdx);
+    return;
+  }
+
+  await applySpecialEffects(pIdx);
+
+  if (player.pos === 'exit') {
+    gs.gameOver = true;
+    showWinner(pIdx);
+    return;
+  }
+
+  gs.currentPlayer = 1 - pIdx;
+  updateStatus();
+  updateUI();
+}
+
+// ============================================================
+// UI
+// ============================================================
+
+function updateStatus() {
+  const gs = gameState;
+  document.getElementById('pos-p1').textContent =
+    `位置：${gs.players[0].pos==='exit'?'出口🏆':gs.players[0].pos}`;
+  document.getElementById('pos-p2').textContent =
+    `位置：${gs.players[1].pos==='exit'?'出口🏆':gs.players[1].pos}`;
+
+  document.getElementById('card-p1').classList.toggle('active', gs.currentPlayer===0);
+  document.getElementById('card-p2').classList.toggle('active', gs.currentPlayer===1);
+
+  document.getElementById('dice-p1').classList.toggle('active', gs.currentPlayer===0);
+  document.getElementById('dice-p1').classList.toggle('inactive', gs.currentPlayer!==0);
+  document.getElementById('dice-p2').classList.toggle('active', gs.currentPlayer===1);
+  document.getElementById('dice-p2').classList.toggle('inactive', gs.currentPlayer!==1);
+}
+
+function setMessage(msg) {
+  document.getElementById('message').textContent = msg;
+}
+
+function updateUI() {
+  const gs = gameState;
+  const cp = gs.currentPlayer;
+  const np = 1-cp;
+  const player = gs.players[cp];
+  const btnCur = getRollBtn(cp);
+  const btnOther = getRollBtn(np);
+
+  if (gs.tunnelPending && gs.tunnelPending.playerIdx === cp) {
+    setMessage(`${player.name} 在山洞前！请摇骰子判定...`);
+    updateTunnelButton();
+    return;
+  }
+
+  setMessage(`${player.name} 的回合，请摇骰子`);
+  btnCur.className = `btn btn-${player.color}`;
+  btnCur.textContent = `${player.name} 摇骰子！`;
+  btnCur.disabled = false;
+  btnOther.disabled = true;
+  gs.isRolling = false;
+}
+
+function updateTunnelButton() {
+  const gs = gameState;
+  const cp = gs.currentPlayer;
+  const btnCur = getRollBtn(cp);
+  const btnOther = getRollBtn(1-cp);
+  btnCur.className = 'btn btn-tunnel';
+  btnCur.textContent = '山洞判定！';
+  btnCur.disabled = false;
+  btnOther.disabled = true;
+  gs.isRolling = false;
+}
+
+// ============================================================
+// ANIMATION LOOP — drives pulse glow on current player's token
+// ============================================================
+let animFrameId = null;
+
+function animationLoop(ts) {
+  animTime = ts;
+  if (gameState.gameOver) {
+    drawBoard();
+    animFrameId = null;
+    return;
+  }
+  if (!gameState.isRolling) {
+    drawBoard();
+  }
+  animFrameId = requestAnimationFrame(animationLoop);
+}
+
+function showWinner(playerIdx) {
+  const player = gameState.players[playerIdx];
+  const overlay = document.createElement('div');
+  overlay.className = 'winner-overlay';
+  overlay.innerHTML = `
+    <div class="winner-card">
+      <div class="winner-emoji">${player.emoji}</div>
+      <div class="winner-title" style="color:${player.color==='p1'?'#e04030':'#3080d0'}">${player.name} 获胜！</div>
+      <p style="color:#5a4a3a;font-weight:700;">成功到达丛林出口！</p>
+      <button class="btn-restart" onclick="restartGame()">再来一局</button>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  getRollBtn(0).disabled = true;
+  getRollBtn(1).disabled = true;
+  setMessage(`🏆 ${player.name} 赢得了比赛！`);
+}
+
+function restartGame() {
+  const gs = gameState;
+  gs.players[0].pos = 0;
+  gs.players[1].pos = 0;
+  gs.currentPlayer = 0;
+  gs.gameOver = false;
+  gs.isRolling = false;
+  gs.tunnelPending = null;
+
+  document.getElementById('dice-p1-display').textContent = '🎲';
+  document.getElementById('dice-p2-display').textContent = '🎲';
+  getRollBtn(0).className = 'btn btn-p1';
+  getRollBtn(0).textContent = '红火箭 摇骰子！';
+  getRollBtn(0).disabled = false;
+  getRollBtn(1).className = 'btn btn-p2';
+  getRollBtn(1).textContent = '蓝飞碟 摇骰子！';
+  getRollBtn(1).disabled = true;
+  setMessage('红火箭的回合，请摇骰子');
+  updateStatus();
+  drawBoard();
+
+  // Restart animation loop
+  if (animFrameId) cancelAnimationFrame(animFrameId);
+  animFrameId = requestAnimationFrame(animationLoop);
+
+  const overlay = document.querySelector('.winner-overlay');
+  if (overlay) overlay.remove();
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ============================================================
+// RESIZE
+// ============================================================
+
+let resizeTimeout;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimeout);
+  resizeTimeout = setTimeout(() => {
+    canvas.style.width = Math.min(W, window.innerWidth-32)+'px';
+    canvas.style.height = (Math.min(W, window.innerWidth-32)*H/W)+'px';
+    drawBoard();
+  }, 200);
+});
+
+// ============================================================
+// INIT
+// ============================================================
+
+drawBoard();
+updateStatus();
+updateUI();
+animFrameId = requestAnimationFrame(animationLoop);
+</script>
+</body>
+</html>
